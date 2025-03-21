@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
-from Enums import PriceArea
-from DataTypes import SpotpriceRecord
+from Energinet.Enums import PriceArea
+from Energinet.DataTypes import SpotpriceRecord
 import datetime
 import requests
 from urllib.parse import  quote
