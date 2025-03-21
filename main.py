@@ -23,7 +23,7 @@ def estimate_buffer(df):
     return df
 
 def train_energy_model(df):
-    X = df[['Input.THeatSupply', 'Input.THeatReturn', 'Input.Troom', 'weather_temperature', 'weather_sunshine', 'weather_wind', 'hour_sin', 'hour_cos']]
+    X = df[['Input.THeatSupply', 'Input.THeatReturn', 'Input.Troom', 'weather_temperature', 'weather_cloudiness', 'weather_wind_speed', 'hour_sin', 'hour_cos']]
     y = df['Power.Heating']
     model = RandomForestRegressor()
     model.fit(X, y)
@@ -32,7 +32,7 @@ def train_energy_model(df):
 def daily_update():
     global data_history, user_profiles
     new_data = load_data('Case data.csv')
-    new_data = new_data[['timestamp', 'Input.THeatSupply', 'Input.THeatReturn', 'Input.Troom', 'weather_temperature', 'weather_sunshine', 'weather_wind', 'Power.Heating']]
+    new_data = new_data[['timestamp', 'Input.THeatSupply', 'Input.THeatReturn', 'Input.Troom', 'weather_temperature', 'weather_cloudiness', 'weather_wind_speed', 'Power.Heating']]
     processed_data = process_data(new_data)
     data_history.append(processed_data)
     if len(data_history) > 30:

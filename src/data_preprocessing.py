@@ -16,11 +16,8 @@ def load_data(file_path: str) -> pd.DataFrame:
     df : pd.DataFrame
         Pandas DataFrame containing the loaded data, with 'Time' set as a datetime index.
     """
-    # Read CSV
-    df = pd.read_csv(file_path, delimiter=",", low_memory=False)
+    df = pd.read_csv(file_path, delimiter=r",\s+", engine='python')
     
-    # Strip whitespace from column names so that spaces before titles are removed.
-    df.columns = df.columns.str.strip()
     
     # Convert 'Time' column to datetime 
     # Create a new column 'timestamp' with parsed datetimes using the provided format.
