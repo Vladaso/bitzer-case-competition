@@ -17,11 +17,14 @@ def load_data(file_path: str) -> pd.DataFrame:
         Pandas DataFrame containing the loaded data, with 'Time' set as a datetime index.
     """
     # Read CSV
-    df = pd.read_csv(file_path, delimiter=",")
+    df = pd.read_csv(file_path, delimiter=",", low_memory=False)
+    
+    # Strip whitespace from column names so that spaces before titles are removed.
+    df.columns = df.columns.str.strip()
     
     # Convert 'Time' column to datetime 
-    # (Assuming the column is named 'Time' exactly as in your snippet)
-    df["Time"] = pd.to_datetime(df["Time"], errors="coerce")
+    # Create a new column 'timestamp' with parsed datetimes using the provided format.
+    df["timestamp"] = pd.to_datetime(df["Time"], format="%Y-%m-%d %H:%M:%S:%f", errors="coerce")
     
     # Set time column as index
     df.set_index("Time", inplace=True)
@@ -65,8 +68,14 @@ def plot_columns(df: pd.DataFrame, columns: list) -> None:
     # Loop over the list of columns and generate one figure per column
     for col in columns:
         if col in df.columns:
+            # Convert the column data to numeric in case it is not already numeric
+            numeric_data = pd.to_numeric(df[col], errors='coerce')
+            if numeric_data.notna().sum() == 0:
+                print(f"Warning: No numeric data found in column '{col}' to plot.")
+                continue
+
             plt.figure()  # create a separate figure
-            df[col].plot()
+            numeric_data.plot()
             plt.xlabel("Time")
             plt.ylabel(col)
             plt.title(f"{col} over Time")
@@ -83,7 +92,7 @@ def main():
       3. Plots specified columns
     """
     # Path to CSV file
-    file_path = "Documentation/Case data.csv"
+    file_path = "data/Case data.csv"
     
     # 1. Load the data
     df = load_data(file_path)
@@ -102,7 +111,5 @@ def main():
     plot_columns(df, columns_to_plot)
 
 
-# If you want to run this as a standalone script,
-# you can uncomment the following lines:
 if __name__ == "__main__":
     main()
