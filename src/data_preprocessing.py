@@ -19,12 +19,7 @@ def load_data(file_path: str) -> pd.DataFrame:
     # Read CSV
     df = pd.read_csv(file_path, delimiter=",")
     
-    # Convert 'Time' column to datetime 
-    # (Assuming the column is named 'Time' exactly as in your snippet)
-    df["Time"] = pd.to_datetime(df["Time"], errors="coerce")
-    
-    # Set time column as index
-    df.set_index("Time", inplace=True)
+    df["timestamp"] = pd.to_datetime(df["Time"], format="%Y-%m-%d %H:%M:%S:%f", errors="coerce")
     
     return df
 
