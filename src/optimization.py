@@ -13,9 +13,8 @@ def load_price_data(file_path: str) -> pd.DataFrame:
 def find_optimal_charge_window(price_df: pd.DataFrame):
     print("!!!", price_df['price'].values)
 
-
     # Calculate the number of hours needed to fill the buffer.
-    T = 2
+    T = 6
     #T = math.ceil(buffer_size / charge_rate_kw)
     prices = price_df["price"].values
     timestamps = price_df["timestamp"].values
@@ -26,6 +25,10 @@ def find_optimal_charge_window(price_df: pd.DataFrame):
     # sliding window
     for i in range(len(prices) - T + 1):
         window_cost = sum(prices[i:i+T])
+
+        print("--- window cost", window_cost)
+        print("### local best cost", best_cost)
+
         if window_cost < best_cost:
             best_cost = window_cost
             best_start_idx = i
@@ -33,14 +36,20 @@ def find_optimal_charge_window(price_df: pd.DataFrame):
     best_start = timestamps[best_start_idx]
     best_end = timestamps[best_start_idx + T - 1]
 
+    print("!!!", best_start, best_end, best_cost)
+
+
     return best_start, best_end, best_cost
+
+
+def find_global_optimal_value_SA(price_df: pd.DataFrame):
+    pass
 
 def determine_optimal_time_point_in_timespan(price_df, buffer_size, start, end, cost):
     data_point, cost = 0, 0
 
     for i in range(len(price_df)):
         price_data_point = price_df.iloc[i]
-        #print("@@@", data_point)
 
     return data_point, cost
 
@@ -52,6 +61,7 @@ def main():
         buffer_size=SAMPLE_BUFFER_SIZE
     )
 
+    
     print("@@@", price_df.head(24))
     start_time, end_time, cost = find_optimal_charge_window(price_df)
     schedule = determine_optimal_time_point_in_timespan(price_df, SAMPLE_BUFFER_SIZE, start_time, end_time, cost)
