@@ -4,10 +4,14 @@ import numpy as np
 import torch
 import torch.nn as nn
 import pytorch_lightning as pl
+
 from torch.utils.data import DataLoader, Dataset
 import wandb
+
 from pytorch_lightning.loggers import WandbLogger
+
 from datetime import datetime
+
 from src.data_preprocessing import load_data
 import matplotlib.pyplot as plt
 
@@ -89,33 +93,62 @@ def load_model_and_predict(input_data, features):
     
     return predictions
 
-def main():
-    wandb.init(project="case_competition")
-    wandb_logger = WandbLogger()
 
-    raw_data = load_data("Case data.csv")
-    desired_temperature = 27  # Example desired temperature
-    comfort_level = 0.5  # Example comfort level
-    processed_data = process_data(raw_data, desired_temperature, comfort_level)
 
-    features = ['Input.Troom', 'weather_temperature', 'weather_cloudiness', 'weather_wind_speed', 'hour_sin', 'hour_cos', 'temp_drop', 'rate_of_change']
 
-    dataset = HeatPumpDataset(processed_data[features + ['buffer_size']], 'buffer_size')
-    dataloader = DataLoader(dataset, batch_size=128, shuffle=True)
+def main(train_model=False):
+    """
+    Main function that either trains a new model or uses a pre-trained model.
+    
+    Parameters:
+        train_model (bool): Whether to train a new model or use pre-trained
+    """
+    if train_model:
+        # Execute the existing training code
+        #wandb.init(project="case_competition")
+        #wandb_logger = WandbLogger()
 
-    model = HeatBufferModel(input_size=len(features))
-    trainer = pl.Trainer(max_epochs=50, accelerator='gpu' if torch.cuda.is_available() else 'cpu', logger=wandb_logger)
-    trainer.fit(model, dataloader)
+        raw_data = load_data("data/Case data.csv")
+        desired_temperature = 27
+        comfort_level = 0.5
+        processed_data = process_data(raw_data, desired_temperature, comfort_level)
 
-    torch.save(model.state_dict(), 'heat_buffer_model.pth')
-    predictions = load_model_and_predict(processed_data[features], features)
-    plt.figure(figsize=(10, 6))
-    plt.plot(predictions, label='Predictions')
-    plt.xlabel('Index')
-    plt.ylabel('Buffer Hours')
-    plt.title('Predicted Buffer Hours Over Time')
-    plt.legend()
-    plt.show()
+        features = ['Input.Troom', 'weather_temperature', 'weather_cloudiness', 
+                   'weather_wind_speed', 'hour_sin', 'hour_cos', 'temp_drop', 'rate_of_change']
 
-if __name__ == '__main__':
-    main()
+        dataset = HeatPumpDataset(processed_data[features + ['buffer_size']], 'buffer_size')
+        dataloader = DataLoader(dataset, batch_size=128, shuffle=True)
+
+        model = HeatBufferModel(input_size=len(features))
+        trainer = pl.Trainer(max_epochs=50, accelerator='gpu' if torch.cuda.is_available() else 'cpu') # logger=wandb_logger
+        trainer.fit(model, dataloader)
+
+        torch.save(model.state_dict(), 'heat_buffer_model.pth')
+        
+        # Visualize predictions
+        predictions = load_model_and_predict(processed_data[features], features)
+        plt.figure(figsize=(10, 6))
+        plt.plot(predictions, label='Predictions')
+        plt.xlabel('Index')
+        plt.ylabel('Buffer Hours')
+        plt.title('Predicted Buffer Hours Over Time')
+        plt.legend()
+        plt.show()
+        
+        print("Model training complete and saved to 'heat_buffer_model.pth'")
+        
+    else:
+        # Use the pre-trained model for optimization
+        if not os.path.exists('heat_buffer_model.pth'):
+            print("Error: Pre-trained model file not found. Running training first.")
+            main(train_model=True)
+        else:
+            print("Using pre-trained model for optimization.")
+            #results = run_heating_optimization()
+            
+            # Visualize results if needed
+            print("\nOptimization complete!")
+
+if __name__ == "__main__":
+    # Set to True to train a new model, False to use pre-trained model
+    main(train_model=False)

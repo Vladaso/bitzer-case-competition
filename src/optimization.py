@@ -10,7 +10,7 @@ def load_price_data(file_path: str) -> pd.DataFrame:
     df = df.sort_values("timestamp")
     return df
 
-def find_optimal_charge_window(price_df: pd.DataFrame):
+def find_optimal_charge_window(price_df: pd.DataFrame, buffers_df: pd.DataFrame):
     print("!!!", price_df['price'].values)
 
     # Calculate the number of hours needed to fill the buffer.
@@ -38,7 +38,6 @@ def find_optimal_charge_window(price_df: pd.DataFrame):
 
     print("!!!", best_start, best_end, best_cost)
 
-
     return best_start, best_end, best_cost
 
 
@@ -61,15 +60,17 @@ def main():
         buffer_size=SAMPLE_BUFFER_SIZE
     )
 
-    
+
     print("@@@", price_df.head(24))
     start_time, end_time, cost = find_optimal_charge_window(price_df)
     schedule = determine_optimal_time_point_in_timespan(price_df, SAMPLE_BUFFER_SIZE, start_time, end_time, cost)
+
 
     print("Optimal charging schedule:")
     print(f"Start time: {schedule['optimal_start']}")
     print(f"End time:   {schedule['optimal_end']}")
     print(f"Total cost (sum of prices over the window): {schedule['total_cost']}")
+
 
     data_point, cost, = determine_optimal_time_point_in_timespan(price_df, SAMPLE_BUFFER_SIZE, schedule["optimal_start"], schedule["optimal_end"], schedule["total_cost"])
     #print(f"Optimal time point in the timespan: {data_point}")
