@@ -14,7 +14,7 @@ def process_data(df, desired_temperature, comfort_level):
     df['timestamp'] = pd.to_datetime(df['timestamp'])
     df.set_index('timestamp', inplace=True)
     
-    df = df.resample('1min').mean()
+    df = df.resample('10T').mean()
     
     df['hour'] = df.index.hour
     df['hour_sin'] = np.sin(2 * np.pi * df['hour'] / 24)
@@ -108,9 +108,14 @@ def main():
 
     torch.save(model.state_dict(), 'heat_buffer_model.pth')
     predictions = load_model_and_predict(processed_data[features], features)
+    
+    processed_data['predictions'] = predictions
+    
+    processed_data.to_csv('predictions.csv', columns=['predictions'])
+    
     plt.figure(figsize=(10, 6))
-    plt.plot(predictions, label='Predictions')
-    plt.xlabel('Index')
+    plt.plot(processed_data.index, predictions, label='Predictions')
+    plt.xlabel('Timestamp')
     plt.ylabel('Buffer Hours')
     plt.title('Predicted Buffer Hours Over Time')
     plt.legend()
