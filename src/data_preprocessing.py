@@ -23,40 +23,18 @@ def load_data(file_path: str, chunksize: int = 100000) -> pd.DataFrame:
     Returns
     -------
     df : pd.DataFrame
-        The full concatenated DataFrame.
+        Pandas DataFrame containing the loaded data, with 'Time' set as a datetime index.
     """
-    # List to hold chunks
-    chunks = []
+    df = pd.read_csv(file_path, delimiter=r",\s+", engine='python')
     
-    # Optionally, specify only the columns you need if you want to reduce memory:
-    # use_cols = ["Time", "Input.THeatSupply", "Input.THeatReturn", "Input.Tamb", "HeatPump.CapacityAct"]
     
-    # Iterate over the file in chunks
-    for chunk in pd.read_csv(file_path, delimiter=",", low_memory=False, chunksize=chunksize):
-        # Strip whitespace from column names
-        chunk.columns = chunk.columns.str.strip()
-        
-        # Convert 'Time' column to datetime and store in a new 'timestamp' column
-        chunk["timestamp"] = pd.to_datetime(chunk["Time"], format="%Y-%m-%d %H:%M:%S:%f", errors="coerce")
-        
-        # Set the 'Time' column as the index
-        chunk.set_index("Time", inplace=True)
-        
-        # Convert selected columns to numeric (if they exist in the chunk)
-        numeric_cols = [
-            "Input.THeatSupply",
-            "Input.THeatReturn",
-            "Input.Tamb",
-            "HeatPump.CapacityAct",
-        ]
-        for col in numeric_cols:
-            if col in chunk.columns:
-                chunk[col] = pd.to_numeric(chunk[col], errors="coerce")
-                
-        chunks.append(chunk)
+    # Convert 'Time' column to datetime 
+    # Create a new column 'timestamp' with parsed datetimes using the provided format.
+    df["timestamp"] = pd.to_datetime(df["Time"], format="%Y-%m-%d %H:%M:%S:%f", errors="coerce")
     
-    # Concatenate all chunks
-    df = pd.concat(chunks)
+    # Set time column as index
+    df.set_index("Time", inplace=True)
+    
     return df
 
 def summarize_data(df: pd.DataFrame) -> None:
