@@ -170,7 +170,7 @@ def main():
     price_series = np.maximum(price_series, 0.05)
 
     n_hours = 24
-    n_iterations = 500  # Fewer iterations for a quick demo
+    n_iterations = 500  
     init_temp = 10.0
     alpha = 0.995
     comfort_temp = 21.0
