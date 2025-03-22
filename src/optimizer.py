@@ -1,126 +1,162 @@
 import pandas as pd
 import numpy as np
 import math
+import matplotlib.pyplot as plt
 
 
-def load_spot_data(csv_path: str) -> pd.DataFrame:
-    df = pd.read_csv(csv_path, sep=";")
+def load_spot_data(path):
+    df = pd.read_csv(path, sep=";")
     df["SpotPriceDKK"] = df["SpotPriceDKK"].str.replace(",", ".").astype(float)
     df["timestamp"] = pd.to_datetime(df["HourUTC"])
     df = df[df["PriceArea"] == "DK1"].sort_values("timestamp")
     return df
 
 
-def load_predictions(csv_path: str) -> pd.DataFrame:
-    df = pd.read_csv(csv_path)
+def load_predictions(path):
+    df = pd.read_csv(path)
     df["timestamp"] = pd.to_datetime(df["timestamp"])
-    df = df.sort_values("timestamp").set_index("timestamp")
+    df.sort_values("timestamp", inplace=True)
+    df.set_index("timestamp", inplace=True)
     return df
 
 
-def get_next_24h_data(spot_df: pd.DataFrame, start_t: pd.Timestamp) -> pd.Series:
+def next_24h_hourly(spot_df, start_t):
     end_t = start_t + pd.Timedelta(hours=24)
     subset = spot_df[(spot_df["timestamp"] >= start_t) & (spot_df["timestamp"] < end_t)]
     if subset.empty:
         return pd.Series(dtype=float)
-    hourly = subset.groupby("timestamp")["SpotPriceDKK"].mean().sort_index()
-    return hourly
+    return subset.groupby("timestamp")["SpotPriceDKK"].mean().sort_index()
 
 
-def find_hourly_block(hourly_prices: pd.Series, buffer_hours: float):
-    length = int(math.ceil(buffer_hours))
-    arr = hourly_prices.values
+def find_hourly_block(hourly, buffer_hrs):
+    length = int(math.ceil(buffer_hrs))
+    arr = hourly.values
     if len(arr) < length:
-        raise ValueError("Not enough hourly data for block.")
+        raise ValueError("Not enough data for block.")
     best_sum = np.inf
-    best_idx = 0
+    idx = 0
     for i in range(len(arr) - length + 1):
-        window_sum = arr[i : i + length].sum()
-        if window_sum < best_sum:
-            best_sum = window_sum
-            best_idx = i
-    start = hourly_prices.index[best_idx]
+        s = arr[i : i + length].sum()
+        if s < best_sum:
+            best_sum = s
+            idx = i
+    start = hourly.index[idx]
     end = start + pd.Timedelta(hours=length)
     return start, end, best_sum
 
 
-def build_minute_prices(
-    hourly_series: pd.Series, block_start: pd.Timestamp, block_end: pd.Timestamp
-) -> pd.Series:
-    extended_end = block_end + pd.Timedelta(hours=1)
-    hours_index = pd.date_range(
-        hourly_series.index.min(), extended_end.ceil("H"), freq="H"
-    )
-    filled = hourly_series.reindex(hours_index, method="ffill")
-    minute_range = pd.date_range(block_start, extended_end, freq="T", inclusive="left")
+def build_minute_prices(hourly, block_start, block_end):
+    ext_end = block_end + pd.Timedelta(hours=1)
+    rng = pd.date_range(hourly.index.min(), ext_end.ceil("H"), freq="H")
+    filled = hourly.reindex(rng, method="ffill")
+    minute_rng = pd.date_range(block_start, ext_end, freq="T", inclusive="left")
     df_min = (
-        filled.to_frame(name="price")
+        filled.to_frame("price")
         .resample("T")
         .ffill()
-        .reindex(minute_range, method="ffill")
+        .reindex(minute_rng, method="ffill")
     )
     return df_min["price"]
 
 
-def find_minute_block(minute_series: pd.Series, buffer_minutes: int):
+def find_minute_block(minute_series, buffer_mins):
     arr = minute_series.values
-    if len(arr) < buffer_minutes:
-        raise ValueError("Not enough minute data for block.")
+    if len(arr) < buffer_mins:
+        raise ValueError("Not enough data.")
     csum = np.cumsum(np.insert(arr, 0, 0))
-    window_sums = csum[buffer_minutes:] - csum[:-buffer_minutes]
-    idx = np.argmin(window_sums)
-    cost = window_sums[idx]
-    start = minute_series.index[idx]
-    end = start + pd.Timedelta(minutes=buffer_minutes)
+    sums = csum[buffer_mins:] - csum[:-buffer_mins]
+    i = np.argmin(sums)
+    cost = sums[i]
+    start = minute_series.index[i]
+    end = start + pd.Timedelta(minutes=buffer_mins)
     return start, end, cost
+
+
+def compute_optimal_activation(spot_df, pred_timestamp, buffer_hrs):
+    hr = next_24h_hourly(spot_df, pred_timestamp)
+    if hr.empty:
+        return None
+    s, e, c = find_hourly_block(hr, buffer_hrs)
+    block_mins = int(round(buffer_hrs * 60))
+    if block_mins < 1:
+        return {
+            "prediction_timestamp": pred_timestamp,
+            "buffer_hours": buffer_hrs,
+            "hourly_block_start": s,
+            "hourly_block_end": e,
+            "hourly_block_cost": c,
+            "minute_block_start": s,
+            "minute_block_end": s,
+            "minute_block_cost": 0,
+            "lowest_minute_ts": s,
+            "lowest_price_in_block": hr.loc[s],
+        }
+    mins = build_minute_prices(hr, s, e)
+    ms, me, mc = find_minute_block(mins, block_mins)
+    block_slice = mins.loc[ms:me]
+    lw_ts = block_slice.idxmin()
+    lw_val = block_slice.min()
+    return {
+        "prediction_timestamp": pred_timestamp,
+        "buffer_hours": buffer_hrs,
+        "hourly_block_start": s,
+        "hourly_block_end": e,
+        "hourly_block_cost": c,
+        "minute_block_start": ms,
+        "minute_block_end": me,
+        "minute_block_cost": mc,
+        "lowest_minute_ts": lw_ts,
+        "lowest_price_in_block": lw_val,
+    }
+
+
+def visualize_optimal_activation(hourly_prices, result):
+    import matplotlib.pyplot as plt
+
+    if not result:
+        return
+    s = result["hourly_block_start"]
+    e = result["hourly_block_end"]
+    ms = result["minute_block_start"]
+    me = result["minute_block_end"]
+    lw_ts = result["lowest_minute_ts"]
+    lw_val = result["lowest_price_in_block"]
+    plt.figure(figsize=(12, 6))
+    plt.plot(
+        hourly_prices.index, hourly_prices.values, "-o", label="Hourly Price (DKK)"
+    )
+    plt.axvspan(s, e, color="orange", alpha=0.3, label="Optimal Hourly Block")
+    plt.axvline(ms, color="green", linestyle="--", label="Minute-level Start")
+    plt.axvline(me, color="red", linestyle="--", label="Minute-level End")
+    plt.scatter(
+        [lw_ts], [lw_val], c="purple", s=100, zorder=5, label="Lowest Price Minute"
+    )
+    plt.title("Optimal Heating Activation Schedule")
+    plt.xlabel("Time")
+    plt.ylabel("Spot Price (DKK)")
+    plt.grid(True)
+    plt.legend()
+    plt.xticks(rotation=45)
+    plt.tight_layout()
+    plt.show()
 
 
 def main():
     spot_df = load_spot_data("data/Elspotprices_case_data_time_span.csv")
-    preds_df = load_predictions("data/predictions.csv")
+    preds = load_predictions("data/predictions.csv")
     results = []
-
-    for ts, row in preds_df.iterrows():
-        buffer_hrs = row["predictions"]
-        future_24h = get_next_24h_data(spot_df, ts)
-        if future_24h.empty:
-            continue
-        try:
-            hstart, hend, hcost = find_hourly_block(future_24h, buffer_hrs)
-        except ValueError:
-            continue
-
-        block_mins = int(round(buffer_hrs * 60))
-        if block_mins < 1:
-            continue
-        minute_prices = build_minute_prices(future_24h, hstart, hend)
-        try:
-            mstart, mend, mcost = find_minute_block(minute_prices, block_mins)
-        except ValueError:
-            continue
-
-        block_slice = minute_prices.loc[mstart:mend]
-        lowest_ts = block_slice.idxmin()
-        lowest_val = block_slice.min()
-
-        results.append(
-            {
-                "prediction_timestamp": ts,
-                "buffer_hours": buffer_hrs,
-                "hourly_block_start": hstart,
-                "hourly_block_end": hend,
-                "hourly_block_cost": hcost,
-                "minute_block_start": mstart,
-                "minute_block_end": mend,
-                "minute_block_cost": mcost,
-                "lowest_minute_in_block": lowest_ts,
-                "lowest_price_in_block": lowest_val,
-            }
-        )
-
-    results_df = pd.DataFrame(results)
-    results_df.to_csv("optimization_results.csv", index=False)
+    for ts, row in preds.iterrows():
+        res = compute_optimal_activation(spot_df, ts, row["predictions"])
+        if res:
+            results.append(res)
+    pd.DataFrame(results).to_csv("optimization_results.csv", index=False)
     print("Saved results to optimization_results.csv")
+
+    # Example visualization for a single row
+    if results:
+        example = results[0]
+        hr_data = next_24h_hourly(spot_df, example["prediction_timestamp"])
+        visualize_optimal_activation(hr_data, example)
 
 
 if __name__ == "__main__":

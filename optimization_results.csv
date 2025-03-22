@@ -1,4 +1,4 @@
-prediction_timestamp,buffer_hours,hourly_block_start,hourly_block_end,hourly_block_cost,minute_block_start,minute_block_end,minute_block_cost,lowest_minute_in_block,lowest_price_in_block
+prediction_timestamp,buffer_hours,hourly_block_start,hourly_block_end,hourly_block_cost,minute_block_start,minute_block_end,minute_block_cost,lowest_minute_ts,lowest_price_in_block
 2025-01-15 00:00:00,1.6512856483459473,2025-01-15 00:00:00,2025-01-15 02:00:00,956.019989,2025-01-15 00:00:00,2025-01-15 01:39:00,47203.07931900003,2025-01-15 00:00:00,472.299988
 2025-01-15 00:10:00,0.6576438546180725,2025-01-15 01:00:00,2025-01-15 02:00:00,483.720001,2025-01-15 01:00:00,2025-01-15 01:39:00,18865.080039,2025-01-15 01:00:00,483.720001
 2025-01-15 00:20:00,1.1656793355941772,2025-01-15 01:00:00,2025-01-15 03:00:00,1062.269989,2025-01-15 01:00:00,2025-01-15 02:10:00,34808.69994000002,2025-01-15 01:00:00,483.720001
